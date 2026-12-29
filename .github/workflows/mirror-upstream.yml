@@ -1,0 +1,34 @@
+name: mirror-upstream
+# Mantem este repo (espelho) igual ao BaaRai/ARTEX.
+# Roda 1x/dia e sob demanda. Atualiza main (preservando este workflow) + tags.
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mirror-upstream
+  cancel-in-progress: false
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Sincroniza com o upstream
+        run: |
+          set -e
+          git config user.name "mirror-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/BaaRai/ARTEX.git
+          git fetch upstream main --tags --prune
+          cp .github/workflows/mirror-upstream.yml /tmp/mirror-upstream.yml
+          git reset --hard upstream/main
+          mkdir -p .github/workflows
+          cp /tmp/mirror-upstream.yml .github/workflows/mirror-upstream.yml
+          git add .github/workflows/mirror-upstream.yml
+          git commit -m "mirror: upstream $(git rev-parse --short upstream/main) + keep mirror workflow"
+          git push --force origin HEAD:main
+          git push --force origin --tags
